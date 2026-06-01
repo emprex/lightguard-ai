@@ -1,7 +1,6 @@
 import { ExternalLink, ShieldQuestion } from "lucide-react";
 import {
   OFFICIAL_SOURCE_LINKS,
-  VERIFIED_OFFICIAL_ADDRESSES,
   getOfficialVerificationStatus,
 } from "../utils/officialSources";
 
@@ -11,8 +10,12 @@ const statusStyles = {
   "no-match": "border-yellow-500/40 bg-yellow-950/30 text-yellow-100",
 };
 
-function OfficialSourcePanel({ latestScan }) {
-  const verification = getOfficialVerificationStatus(latestScan);
+function OfficialSourcePanel({ latestScan, officialAddresses }) {
+  const verification = getOfficialVerificationStatus(
+    latestScan,
+    officialAddresses
+  );
+
   const scannedAddress = latestScan.normalizedAddress || latestScan.rawAddress;
 
   return (
@@ -25,7 +28,7 @@ function OfficialSourcePanel({ latestScan }) {
         <div>
           <h2 className="text-2xl font-bold">Official source verification</h2>
           <p className="text-sm text-slate-400">
-            Compare scanned addresses with trusted official sources.
+            Compare scanned addresses with your trusted local registry.
           </p>
         </div>
       </div>
@@ -47,23 +50,39 @@ function OfficialSourcePanel({ latestScan }) {
         {verification.match && (
           <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-3 text-sm">
             <p className="font-semibold">{verification.match.name}</p>
-            <p className="mt-1 opacity-80">{verification.match.note}</p>
+            <p className="mt-1 opacity-80">
+              Category: {verification.match.category}
+            </p>
+
+            {verification.match.sourceUrl && (
+              <a
+                href={verification.match.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-flex items-center gap-2 text-emerald-300 underline"
+              >
+                Verification source
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            )}
+
+            {verification.match.note && (
+              <p className="mt-2 opacity-80">{verification.match.note}</p>
+            )}
           </div>
         )}
       </div>
 
       <div className="mb-5 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
         <p className="text-sm uppercase tracking-[0.2em] text-slate-500">
-          Local official address database
+          Local official address registry
         </p>
 
-        <p className="mt-2 text-3xl font-bold">
-          {VERIFIED_OFFICIAL_ADDRESSES.length}
-        </p>
+        <p className="mt-2 text-3xl font-bold">{officialAddresses.length}</p>
 
         <p className="mt-2 text-sm text-slate-400">
-          We are starting with zero hardcoded official addresses to avoid unsafe
-          assumptions. We will only add addresses after manual verification.
+          These are addresses you manually saved after checking official
+          sources.
         </p>
       </div>
 
@@ -99,9 +118,8 @@ function OfficialSourcePanel({ latestScan }) {
       <div className="mt-5 rounded-2xl border border-red-500/30 bg-red-950/20 p-4">
         <p className="font-semibold text-red-300">Important warning</p>
         <p className="mt-2 text-sm text-red-100/80">
-          Never copy a token or contract address from a random social media
-          comment. Always compare it with official project sources and explorer
-          pages before using it.
+          A match in your registry only means you manually saved this address as
+          official. It is not a full contract audit.
         </p>
       </div>
     </aside>

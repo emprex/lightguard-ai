@@ -36,18 +36,13 @@ export const OFFICIAL_SOURCE_LINKS = [
   },
 ];
 
-// We intentionally keep this empty at first.
-// Do not add token or contract addresses unless you personally verify them
-// from official Lightchain sources.
-export const VERIFIED_OFFICIAL_ADDRESSES = [];
-
 export function normalizeAddressForCompare(address) {
   if (!address) return "";
 
   return address.trim().toLowerCase();
 }
 
-export function findOfficialAddressMatch(address) {
+export function findOfficialAddressMatch(address, officialAddresses = []) {
   const normalizedAddress = normalizeAddressForCompare(address);
 
   if (!normalizedAddress) {
@@ -55,15 +50,18 @@ export function findOfficialAddressMatch(address) {
   }
 
   return (
-    VERIFIED_OFFICIAL_ADDRESSES.find(
+    officialAddresses.find(
       (item) => normalizeAddressForCompare(item.address) === normalizedAddress
     ) || null
   );
 }
 
-export function getOfficialVerificationStatus(scanResult) {
+export function getOfficialVerificationStatus(
+  scanResult,
+  officialAddresses = []
+) {
   const address = scanResult.normalizedAddress || scanResult.rawAddress;
-  const match = findOfficialAddressMatch(address);
+  const match = findOfficialAddressMatch(address, officialAddresses);
 
   if (!address || scanResult.status === "empty") {
     return {
@@ -88,7 +86,7 @@ export function getOfficialVerificationStatus(scanResult) {
     status: "no-match",
     title: "No official match found",
     message:
-      "This address does not match any locally configured official address. Verify it manually from official sources before trusting it.",
+      "This address does not match any locally saved official address. Verify it manually from official sources before trusting it.",
     match: null,
   };
 }

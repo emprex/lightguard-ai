@@ -5,6 +5,7 @@ import AddressScanner from "./components/AddressScanner";
 import AppNavigation from "./components/AppNavigation";
 import AutoSyncStatus from "./components/AutoSyncStatus";
 import CloudScanHistory from "./components/CloudScanHistory";
+import OfficialAddressManager from "./components/OfficialAddressManager";
 import OfficialSourcePanel from "./components/OfficialSourcePanel";
 import ScanHistory from "./components/ScanHistory";
 import ScanResultCard from "./components/ScanResultCard";
@@ -20,6 +21,12 @@ import {
   upsertWatchlistItem,
 } from "./utils/watchlistStorage";
 import { mergeWatchlists, replaceWatchlist } from "./utils/watchlistBackup";
+import {
+  loadOfficialAddresses,
+  removeOfficialAddress,
+  saveOfficialAddresses,
+  upsertOfficialAddress,
+} from "./utils/officialAddressStorage";
 import {
   enhanceScanResultWithExplorer,
   enhanceScanResultWithExplorerError,
@@ -89,6 +96,9 @@ function App() {
   const [latestScan, setLatestScan] = useState(scanAddress(""));
   const [scanHistory, setScanHistory] = useState([]);
   const [watchlist, setWatchlist] = useState(() => loadWatchlist());
+  const [officialAddresses, setOfficialAddresses] = useState(() =>
+    loadOfficialAddresses()
+  );
   const [isScanning, setIsScanning] = useState(false);
   const [session, setSession] = useState(null);
   const [cloudWatchlistCount, setCloudWatchlistCount] = useState(0);
@@ -103,6 +113,10 @@ function App() {
   useEffect(() => {
     saveWatchlist(watchlist);
   }, [watchlist]);
+
+  useEffect(() => {
+    saveOfficialAddresses(officialAddresses);
+  }, [officialAddresses]);
 
   useEffect(() => {
     getCurrentSession()
@@ -266,6 +280,18 @@ function App() {
     }
   }
 
+  function handleAddOfficialAddress(newItem) {
+    setOfficialAddresses((currentAddresses) =>
+      upsertOfficialAddress(currentAddresses, newItem)
+    );
+  }
+
+  function handleRemoveOfficialAddress(itemId) {
+    setOfficialAddresses((currentAddresses) =>
+      removeOfficialAddress(currentAddresses, itemId)
+    );
+  }
+
   function handleImportWatchlist(importedItems, mode) {
     setWatchlist((currentWatchlist) => {
       if (mode === "replace") {
@@ -377,8 +403,8 @@ function App() {
 
           <p className="max-w-3xl text-lg text-slate-300">
             A read-only safety dashboard for wallet, token, and contract
-            addresses. Phase 13 adds auto-sync so signed-in watchlist changes
-            can save to Supabase automatically.
+            addresses. Phase 14 adds a local registry for manually verified
+            official addresses.
           </p>
         </div>
 
@@ -482,12 +508,24 @@ function App() {
           <section>
             <SectionHeader
               title="Official Sources"
-              description="Compare scanned addresses with trusted official links. No official contract address is hardcoded unless manually verified."
+              description="Save manually verified official addresses and compare scanned addresses with your trusted local registry."
             />
 
-            <div className="grid gap-6 xl:grid-cols-[1fr_0.8fr]">
-              <OfficialSourcePanel latestScan={latestScan} />
-              <SafetyRules />
+            <div className="grid gap-6 xl:grid-cols-[1fr_0.9fr]">
+              <OfficialSourcePanel
+                latestScan={latestScan}
+                officialAddresses={officialAddresses}
+              />
+
+              <div className="space-y-6">
+                <OfficialAddressManager
+                  officialAddresses={officialAddresses}
+                  onAdd={handleAddOfficialAddress}
+                  onRemove={handleRemoveOfficialAddress}
+                />
+
+                <SafetyRules />
+              </div>
             </div>
           </section>
         )}
