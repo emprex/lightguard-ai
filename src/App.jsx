@@ -7,6 +7,7 @@ import AutoSyncStatus from "./components/AutoSyncStatus";
 import CloudScanHistory from "./components/CloudScanHistory";
 import OfficialAddressManager from "./components/OfficialAddressManager";
 import OfficialSourcePanel from "./components/OfficialSourcePanel";
+import ReleaseChecklist from "./components/ReleaseChecklist";
 import ScanHistory from "./components/ScanHistory";
 import ScanResultCard from "./components/ScanResultCard";
 import SecurityChecklist from "./components/SecurityChecklist";
@@ -558,6 +559,18 @@ function App() {
             />
 
             <SecurityChecklist />
+          </section>
+        )}
+
+
+        {activeSection === "release" && (
+          <section>
+            <SectionHeader
+              title="Release Review"
+              description="Run the full QA checklist before deployment. This helps catch broken features before real users see the app."
+            />
+
+            <ReleaseChecklist />
           </section>
         )}
 
