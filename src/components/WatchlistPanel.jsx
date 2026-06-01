@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { BookmarkPlus, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { BookmarkPlus, Search, Trash2 } from "lucide-react";
 
 function shortenAddress(address) {
   if (!address) return "Unknown";
@@ -19,6 +19,11 @@ function formatSavedTime(savedAt) {
   });
 }
 
+function getNumberScore(score) {
+  if (typeof score !== "number") return -1;
+  return score;
+}
+
 const labelStyles = {
   Safe: "border-emerald-500/40 bg-emerald-950/40 text-emerald-300",
   Watch: "border-yellow-500/40 bg-yellow-950/40 text-yellow-200",
@@ -29,9 +34,59 @@ const labelStyles = {
 function WatchlistPanel({ latestScan, watchlist, onSave, onRemove }) {
   const [label, setLabel] = useState("Watch");
   const [note, setNote] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [labelFilter, setLabelFilter] = useState("All");
+  const [sortBy, setSortBy] = useState("newest");
 
   const addressToSave = latestScan.normalizedAddress || latestScan.rawAddress;
   const canSave = Boolean(addressToSave) && latestScan.status !== "empty";
+
+  const stats = useMemo(() => {
+    return {
+      total: watchlist.length,
+      safe: watchlist.filter((item) => item.label === "Safe").length,
+      watch: watchlist.filter((item) => item.label === "Watch").length,
+      risky: watchlist.filter((item) => item.label === "Risky").length,
+      unknown: watchlist.filter((item) => item.label === "Unknown").length,
+    };
+  }, [watchlist]);
+
+  const filteredWatchlist = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+
+    const filtered = watchlist.filter((item) => {
+      const matchesLabel =
+        labelFilter === "All" || item.label === labelFilter;
+
+      const searchableText = [
+        item.address,
+        item.label,
+        item.note,
+        item.title,
+        item.riskLevel,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      const matchesSearch =
+        !normalizedSearch || searchableText.includes(normalizedSearch);
+
+      return matchesLabel && matchesSearch;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "highest-risk") {
+        return getNumberScore(b.score) - getNumberScore(a.score);
+      }
+
+      if (sortBy === "lowest-risk") {
+        return getNumberScore(a.score) - getNumberScore(b.score);
+      }
+
+      return new Date(b.savedAt).getTime() - new Date(a.savedAt).getTime();
+    });
+  }, [watchlist, searchTerm, labelFilter, sortBy]);
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -58,8 +113,30 @@ function WatchlistPanel({ latestScan, watchlist, onSave, onRemove }) {
         <div>
           <h2 className="text-2xl font-bold">Watchlist</h2>
           <p className="text-sm text-slate-400">
-            Save addresses and your safety notes locally.
+            Save, search, filter, and review addresses locally.
           </p>
+        </div>
+      </div>
+
+      <div className="mb-6 grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+          <p className="text-sm text-slate-500">Total</p>
+          <p className="text-2xl font-bold">{stats.total}</p>
+        </div>
+
+        <div className="rounded-2xl border border-red-500/30 bg-red-950/20 p-4">
+          <p className="text-sm text-red-300">Risky</p>
+          <p className="text-2xl font-bold">{stats.risky}</p>
+        </div>
+
+        <div className="rounded-2xl border border-yellow-500/30 bg-yellow-950/20 p-4">
+          <p className="text-sm text-yellow-200">Watch</p>
+          <p className="text-2xl font-bold">{stats.watch}</p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-4">
+          <p className="text-sm text-emerald-300">Safe</p>
+          <p className="text-2xl font-bold">{stats.safe}</p>
         </div>
       </div>
 
@@ -114,18 +191,59 @@ function WatchlistPanel({ latestScan, watchlist, onSave, onRemove }) {
         </button>
       </form>
 
+      <div className="mb-4 space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+
+          <input
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="Search address, note, label..."
+            className="w-full rounded-2xl border border-slate-700 bg-slate-950 py-3 pl-11 pr-4 text-white outline-none focus:border-emerald-400"
+          />
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <select
+            value={labelFilter}
+            onChange={(event) => setLabelFilter(event.target.value)}
+            className="rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-emerald-400"
+          >
+            <option>All</option>
+            <option>Safe</option>
+            <option>Watch</option>
+            <option>Risky</option>
+            <option>Unknown</option>
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(event) => setSortBy(event.target.value)}
+            className="rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-emerald-400"
+          >
+            <option value="newest">Newest first</option>
+            <option value="highest-risk">Highest risk first</option>
+            <option value="lowest-risk">Lowest risk first</option>
+          </select>
+        </div>
+      </div>
+
       <div>
         <h3 className="mb-3 text-lg font-semibold">
-          Saved addresses ({watchlist.length})
+          Saved addresses ({filteredWatchlist.length}/{watchlist.length})
         </h3>
 
         {watchlist.length === 0 ? (
           <p className="text-sm text-slate-400">
             No saved addresses yet. Scan one and save it here.
           </p>
+        ) : filteredWatchlist.length === 0 ? (
+          <p className="text-sm text-slate-400">
+            No saved addresses match your current search or filter.
+          </p>
         ) : (
           <div className="space-y-3">
-            {watchlist.map((item) => (
+            {filteredWatchlist.map((item) => (
               <div
                 key={item.id}
                 className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4"
