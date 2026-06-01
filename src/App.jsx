@@ -3,6 +3,7 @@ import { ShieldCheck } from "lucide-react";
 import AddressScanner from "./components/AddressScanner";
 import ScanHistory from "./components/ScanHistory";
 import ScanResultCard from "./components/ScanResultCard";
+import WatchlistBackup from "./components/WatchlistBackup";
 import WatchlistPanel from "./components/WatchlistPanel";
 import { scanAddress } from "./utils/scanAddress";
 import {
@@ -12,6 +13,10 @@ import {
   saveWatchlist,
   upsertWatchlistItem,
 } from "./utils/watchlistStorage";
+import {
+  mergeWatchlists,
+  replaceWatchlist,
+} from "./utils/watchlistBackup";
 import {
   enhanceScanResultWithExplorer,
   enhanceScanResultWithExplorerError,
@@ -54,6 +59,16 @@ function App() {
     setWatchlist((currentWatchlist) =>
       removeWatchlistItem(currentWatchlist, itemId)
     );
+  }
+
+  function handleImportWatchlist(importedItems, mode) {
+    setWatchlist((currentWatchlist) => {
+      if (mode === "replace") {
+        return replaceWatchlist(importedItems);
+      }
+
+      return mergeWatchlists(currentWatchlist, importedItems);
+    });
   }
 
   async function handleScan(address) {
@@ -115,8 +130,8 @@ function App() {
 
           <p className="max-w-3xl text-lg text-slate-300">
             A read-only scanner for wallet, token, and contract addresses.
-            Phase 5 adds a local watchlist so you can save addresses, labels,
-            and notes without connecting a wallet.
+            Phase 7 adds export and import backups so users can protect their
+            saved watchlist notes.
           </p>
         </div>
 
@@ -132,6 +147,11 @@ function App() {
               watchlist={watchlist}
               onSave={handleSaveToWatchlist}
               onRemove={handleRemoveFromWatchlist}
+            />
+
+            <WatchlistBackup
+              watchlist={watchlist}
+              onImport={handleImportWatchlist}
             />
 
             <ScanHistory history={scanHistory} />
@@ -158,6 +178,11 @@ function App() {
                 <p>
                   This scanner is read-only. It does not connect your wallet and
                   does not ask you to sign anything.
+                </p>
+
+                <p>
+                  Only import backup files you created yourself. Never import
+                  unknown files from strangers.
                 </p>
               </div>
             </aside>
