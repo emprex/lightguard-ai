@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
+import { getRuleImpact } from "../utils/riskEngine";
 
 const cardStyles = {
   empty: "border-slate-700 bg-slate-900/70",
@@ -21,6 +22,13 @@ const badgeStyles = {
   invalid: "bg-red-500/20 text-red-300",
   warning: "bg-yellow-500/20 text-yellow-300",
   valid: "bg-emerald-500/20 text-emerald-300",
+};
+
+const ruleStyles = {
+  positive: "border-emerald-500/30 bg-emerald-950/30 text-emerald-200",
+  caution: "border-yellow-500/30 bg-yellow-950/30 text-yellow-100",
+  danger: "border-red-500/30 bg-red-950/30 text-red-100",
+  neutral: "border-slate-700 bg-slate-950/50 text-slate-300",
 };
 
 function CheckIcon({ status }) {
@@ -87,6 +95,47 @@ function ScanResultCard({ result, isScanning }) {
           audit.
         </p>
       </div>
+
+      {result.riskReport && (
+        <div className="mb-6 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+          <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-sm uppercase tracking-[0.2em] text-slate-500">
+                Risk engine
+              </p>
+
+              <p className="mt-2 font-semibold text-slate-200">
+                {result.riskReport.version}
+              </p>
+            </div>
+
+            <div className="rounded-full border border-slate-700 px-4 py-2 text-sm text-slate-300">
+              Final label: {result.riskReport.riskLevel}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {result.riskReport.rules.map((rule) => (
+              <div
+                key={rule.id}
+                className={`rounded-2xl border p-4 ${
+                  ruleStyles[rule.status] || ruleStyles.neutral
+                }`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <p className="font-semibold">{rule.title}</p>
+
+                  <span className="rounded-full border border-current px-3 py-1 text-xs font-bold">
+                    {getRuleImpact(rule.scoreChange)}
+                  </span>
+                </div>
+
+                <p className="text-sm opacity-80">{rule.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {result.normalizedAddress && (
         <div className="mb-6 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
