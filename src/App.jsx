@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import AddressScanner from "./components/AddressScanner";
+import OfficialSourcePanel from "./components/OfficialSourcePanel";
 import ScanHistory from "./components/ScanHistory";
 import ScanResultCard from "./components/ScanResultCard";
 import WatchlistBackup from "./components/WatchlistBackup";
@@ -13,10 +14,7 @@ import {
   saveWatchlist,
   upsertWatchlistItem,
 } from "./utils/watchlistStorage";
-import {
-  mergeWatchlists,
-  replaceWatchlist,
-} from "./utils/watchlistBackup";
+import { mergeWatchlists, replaceWatchlist } from "./utils/watchlistBackup";
 import {
   enhanceScanResultWithExplorer,
   enhanceScanResultWithExplorerError,
@@ -130,8 +128,8 @@ function App() {
 
           <p className="max-w-3xl text-lg text-slate-300">
             A read-only scanner for wallet, token, and contract addresses.
-            Phase 7 adds export and import backups so users can protect their
-            saved watchlist notes.
+            Phase 9 adds official source verification so users learn to compare
+            scanned addresses with trusted project links before interacting.
           </p>
         </div>
 
@@ -139,6 +137,7 @@ function App() {
           <div className="space-y-6">
             <AddressScanner onScan={handleScan} isScanning={isScanning} />
             <ScanResultCard result={latestScan} isScanning={isScanning} />
+            <OfficialSourcePanel latestScan={latestScan} />
           </div>
 
           <div className="space-y-6">
