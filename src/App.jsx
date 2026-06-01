@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import AccountDashboard from "./components/AccountDashboard";
 import AddressScanner from "./components/AddressScanner";
+import AppNavigation from "./components/AppNavigation";
 import CloudScanHistory from "./components/CloudScanHistory";
 import OfficialSourcePanel from "./components/OfficialSourcePanel";
 import ScanHistory from "./components/ScanHistory";
@@ -37,7 +38,52 @@ import {
   saveCloudScan,
 } from "./services/cloudScanHistoryService";
 
+function SafetyRules() {
+  return (
+    <aside className="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+      <h2 className="mb-4 text-2xl font-bold">Safety rules</h2>
+
+      <div className="space-y-4 text-slate-300">
+        <p>
+          Never share your seed phrase or private key with any website, app, or
+          person.
+        </p>
+
+        <p>
+          Never send funds to an address just because it appears in a Telegram,
+          X, Discord, or random website post.
+        </p>
+
+        <p>
+          Always verify contract addresses from official sources before swapping
+          or transferring tokens.
+        </p>
+
+        <p>
+          This scanner is read-only. It does not connect your wallet and does
+          not ask you to sign anything.
+        </p>
+
+        <p>
+          Only import backup files you created yourself. Never import unknown
+          files from strangers.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+function SectionHeader({ title, description }) {
+  return (
+    <div className="mb-6 rounded-3xl border border-slate-800 bg-slate-900/80 p-6 shadow-xl">
+      <h2 className="text-2xl font-bold md:text-3xl">{title}</h2>
+      <p className="mt-2 max-w-3xl text-slate-300">{description}</p>
+    </div>
+  );
+}
+
 function App() {
+  const [activeSection, setActiveSection] = useState("scanner");
   const [latestScan, setLatestScan] = useState(scanAddress(""));
   const [scanHistory, setScanHistory] = useState([]);
   const [watchlist, setWatchlist] = useState(() => loadWatchlist());
@@ -198,6 +244,7 @@ function App() {
     const localResult = scanAddress(address);
 
     setLatestScan(localResult);
+    setActiveSection("scanner");
 
     if (localResult.status === "empty" || localResult.status === "invalid") {
       await recordScan(localResult);
@@ -234,7 +281,7 @@ function App() {
   return (
     <main className="min-h-screen bg-slate-950 px-6 py-10 text-white">
       <section className="mx-auto max-w-7xl">
-        <div className="mb-10 rounded-3xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl">
+        <div className="mb-8 rounded-3xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl">
           <div className="mb-6 flex items-center gap-3">
             <div className="rounded-2xl bg-emerald-500/10 p-3">
               <ShieldCheck className="h-8 w-8 text-emerald-400" />
@@ -252,91 +299,124 @@ function App() {
           </div>
 
           <p className="max-w-3xl text-lg text-slate-300">
-            A read-only scanner for wallet, token, and contract addresses.
-            Phase 11 adds an account dashboard and cloud scan history so signed
-            in users can review previous scans.
+            A read-only safety dashboard for wallet, token, and contract
+            addresses. Phase 12 adds navigation so the app feels cleaner and
+            easier to use.
           </p>
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-          <div className="space-y-6">
-            <AddressScanner onScan={handleScan} isScanning={isScanning} />
-            <ScanResultCard result={latestScan} isScanning={isScanning} />
-            <OfficialSourcePanel latestScan={latestScan} />
-          </div>
+        <AppNavigation
+          activeSection={activeSection}
+          onChangeSection={setActiveSection}
+        />
 
-          <div className="space-y-6">
-            <AccountDashboard
-              session={session}
-              localWatchlistCount={watchlist.length}
-              cloudWatchlistCount={cloudWatchlistCount}
-              cloudScanCount={cloudScanCount}
-              lastSyncAt={lastSyncAt}
-              isLoading={isAccountLoading}
-              onRefresh={refreshAccountData}
+        {activeSection === "scanner" && (
+          <section>
+            <SectionHeader
+              title="Scanner"
+              description="Paste an address, run a read-only scan, review the risk score, and check the recommended action."
             />
 
-            <SyncPanel
-              session={session}
-              watchlistCount={watchlist.length}
-              onSendMagicLink={sendMagicLink}
-              onSignOut={signOut}
-              onPushToCloud={handlePushToCloud}
-              onPullFromCloud={handlePullFromCloud}
+            <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
+              <AddressScanner onScan={handleScan} isScanning={isScanning} />
+              <ScanResultCard result={latestScan} isScanning={isScanning} />
+            </div>
+          </section>
+        )}
+
+        {activeSection === "watchlist" && (
+          <section>
+            <SectionHeader
+              title="Watchlist"
+              description="Save important addresses, label them, search your notes, and export or import backups."
             />
 
-            <CloudScanHistory
-              session={session}
-              scans={cloudScanHistory}
-              totalCount={cloudScanCount}
+            <div className="grid gap-6 xl:grid-cols-[1fr_0.8fr]">
+              <WatchlistPanel
+                latestScan={latestScan}
+                watchlist={watchlist}
+                onSave={handleSaveToWatchlist}
+                onRemove={handleRemoveFromWatchlist}
+              />
+
+              <WatchlistBackup
+                watchlist={watchlist}
+                onImport={handleImportWatchlist}
+              />
+            </div>
+          </section>
+        )}
+
+        {activeSection === "cloud" && (
+          <section>
+            <SectionHeader
+              title="Cloud"
+              description="Manage your Supabase account, sync your watchlist, and review cloud scan records."
             />
 
-            <WatchlistPanel
-              latestScan={latestScan}
-              watchlist={watchlist}
-              onSave={handleSaveToWatchlist}
-              onRemove={handleRemoveFromWatchlist}
-            />
+            <div className="grid gap-6 xl:grid-cols-[0.8fr_1fr]">
+              <div className="space-y-6">
+                <AccountDashboard
+                  session={session}
+                  localWatchlistCount={watchlist.length}
+                  cloudWatchlistCount={cloudWatchlistCount}
+                  cloudScanCount={cloudScanCount}
+                  lastSyncAt={lastSyncAt}
+                  isLoading={isAccountLoading}
+                  onRefresh={refreshAccountData}
+                />
 
-            <WatchlistBackup
-              watchlist={watchlist}
-              onImport={handleImportWatchlist}
-            />
-
-            <ScanHistory history={scanHistory} />
-
-            <aside className="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
-              <h2 className="mb-4 text-2xl font-bold">Safety rules</h2>
-
-              <div className="space-y-4 text-slate-300">
-                <p>
-                  Never share your seed phrase or private key with any website,
-                  app, or person.
-                </p>
-
-                <p>
-                  Never send funds to an address just because it appears in a
-                  Telegram, X, Discord, or random website post.
-                </p>
-
-                <p>
-                  Always verify contract addresses from official sources before
-                  swapping or transferring tokens.
-                </p>
-
-                <p>
-                  This scanner is read-only. It does not connect your wallet and
-                  does not ask you to sign anything.
-                </p>
-
-                <p>
-                  Only import backup files you created yourself. Never import
-                  unknown files from strangers.
-                </p>
+                <SyncPanel
+                  session={session}
+                  watchlistCount={watchlist.length}
+                  onSendMagicLink={sendMagicLink}
+                  onSignOut={signOut}
+                  onPushToCloud={handlePushToCloud}
+                  onPullFromCloud={handlePullFromCloud}
+                />
               </div>
-            </aside>
-          </div>
-        </div>
+
+              <CloudScanHistory
+                session={session}
+                scans={cloudScanHistory}
+                totalCount={cloudScanCount}
+              />
+            </div>
+          </section>
+        )}
+
+        {activeSection === "sources" && (
+          <section>
+            <SectionHeader
+              title="Official Sources"
+              description="Compare scanned addresses with trusted official links. No official contract address is hardcoded unless manually verified."
+            />
+
+            <div className="grid gap-6 xl:grid-cols-[1fr_0.8fr]">
+              <OfficialSourcePanel latestScan={latestScan} />
+              <SafetyRules />
+            </div>
+          </section>
+        )}
+
+        {activeSection === "history" && (
+          <section>
+            <SectionHeader
+              title="History"
+              description="Review local scans from this session and cloud scans saved to your Supabase account."
+            />
+
+            <div className="grid gap-6 xl:grid-cols-[0.8fr_1fr]">
+              <ScanHistory history={scanHistory} />
+
+              <CloudScanHistory
+                session={session}
+                scans={cloudScanHistory}
+                totalCount={cloudScanCount}
+              />
+            </div>
+          </section>
+        )}
       </section>
     </main>
   );
