@@ -3,6 +3,7 @@ import { ShieldCheck } from "lucide-react";
 import AccountDashboard from "./components/AccountDashboard";
 import AddressScanner from "./components/AddressScanner";
 import AppNavigation from "./components/AppNavigation";
+import AutoSyncStatus from "./components/AutoSyncStatus";
 import CloudScanHistory from "./components/CloudScanHistory";
 import OfficialSourcePanel from "./components/OfficialSourcePanel";
 import ScanHistory from "./components/ScanHistory";
@@ -30,6 +31,7 @@ import {
   getCurrentSession,
   onAuthChange,
   pushWatchlistToCloud,
+  saveWatchlistItemToCloud,
   sendMagicLink,
   signOut,
 } from "./services/watchlistSyncService";
@@ -94,6 +96,9 @@ function App() {
   const [cloudScanCount, setCloudScanCount] = useState(0);
   const [lastSyncAt, setLastSyncAt] = useState(null);
   const [isAccountLoading, setIsAccountLoading] = useState(false);
+  const [autoSyncStatus, setAutoSyncStatus] = useState("idle");
+  const [autoSyncMessage, setAutoSyncMessage] = useState("");
+  const [lastAutoSyncAt, setLastAutoSyncAt] = useState(null);
 
   useEffect(() => {
     saveWatchlist(watchlist);
@@ -115,6 +120,9 @@ function App() {
       setCloudScanHistory([]);
       setCloudScanCount(0);
       setLastSyncAt(null);
+      setAutoSyncStatus("idle");
+      setAutoSyncMessage("");
+      setLastAutoSyncAt(null);
       return;
     }
 
@@ -173,6 +181,46 @@ function App() {
     }
   }
 
+  async function autoSyncWatchlistItem(newItem) {
+    if (!session?.user?.id) {
+      return;
+    }
+
+    setAutoSyncStatus("syncing");
+    setAutoSyncMessage("Saving watchlist item to Supabase...");
+
+    try {
+      const syncedItem = await saveWatchlistItemToCloud(
+        newItem,
+        session.user.id
+      );
+
+      setWatchlist((currentWatchlist) =>
+        upsertWatchlistItem(currentWatchlist, syncedItem)
+      );
+
+      setCloudWatchlistCount((currentCount) => {
+        const alreadyCounted = watchlist.some(
+          (item) =>
+            item.address.toLowerCase() === syncedItem.address.toLowerCase()
+        );
+
+        return alreadyCounted ? currentCount : currentCount + 1;
+      });
+
+      setAutoSyncStatus("success");
+      setAutoSyncMessage("Watchlist item auto-synced to Supabase.");
+      setLastAutoSyncAt(new Date().toISOString());
+      setLastSyncAt(new Date().toISOString());
+    } catch (error) {
+      console.warn("Auto-sync save failed:", error);
+      setAutoSyncStatus("error");
+      setAutoSyncMessage(
+        error.message || "Auto-sync failed. Your local item is still saved."
+      );
+    }
+  }
+
   function handleSaveToWatchlist(details) {
     const addressToSave = latestScan.normalizedAddress || latestScan.rawAddress;
 
@@ -185,6 +233,8 @@ function App() {
     setWatchlist((currentWatchlist) =>
       upsertWatchlistItem(currentWatchlist, newItem)
     );
+
+    autoSyncWatchlistItem(newItem);
   }
 
   async function handleRemoveFromWatchlist(itemId) {
@@ -195,11 +245,23 @@ function App() {
     );
 
     if (session?.user?.id && itemToRemove?.address) {
+      setAutoSyncStatus("syncing");
+      setAutoSyncMessage("Removing watchlist item from Supabase...");
+
       try {
         await deleteCloudWatchlistItem(itemToRemove.address, session.user.id);
         await refreshAccountData();
+
+        setAutoSyncStatus("success");
+        setAutoSyncMessage("Watchlist item removed from Supabase.");
+        setLastAutoSyncAt(new Date().toISOString());
       } catch (error) {
         console.warn("Could not remove cloud item:", error);
+        setAutoSyncStatus("error");
+        setAutoSyncMessage(
+          error.message ||
+            "Cloud delete failed. The local item was removed, but cloud may still have it."
+        );
       }
     }
   }
@@ -212,6 +274,13 @@ function App() {
 
       return mergeWatchlists(currentWatchlist, importedItems);
     });
+
+    if (session?.user?.id) {
+      setAutoSyncStatus("idle");
+      setAutoSyncMessage(
+        "Imported locally. Use Push local to cloud when you are ready to sync the full imported list."
+      );
+    }
   }
 
   async function handlePushToCloud() {
@@ -223,6 +292,10 @@ function App() {
     setWatchlist((currentWatchlist) =>
       mergeWatchlists(currentWatchlist, syncedItems)
     );
+
+    setAutoSyncStatus("success");
+    setAutoSyncMessage("Full watchlist pushed to Supabase.");
+    setLastAutoSyncAt(new Date().toISOString());
 
     await refreshAccountData();
   }
@@ -236,6 +309,10 @@ function App() {
     setWatchlist((currentWatchlist) =>
       mergeWatchlists(currentWatchlist, cloudItems)
     );
+
+    setAutoSyncStatus("success");
+    setAutoSyncMessage("Cloud watchlist pulled into local app.");
+    setLastAutoSyncAt(new Date().toISOString());
 
     await refreshAccountData();
   }
@@ -300,8 +377,8 @@ function App() {
 
           <p className="max-w-3xl text-lg text-slate-300">
             A read-only safety dashboard for wallet, token, and contract
-            addresses. Phase 12 adds navigation so the app feels cleaner and
-            easier to use.
+            addresses. Phase 13 adds auto-sync so signed-in watchlist changes
+            can save to Supabase automatically.
           </p>
         </div>
 
@@ -339,10 +416,19 @@ function App() {
                 onRemove={handleRemoveFromWatchlist}
               />
 
-              <WatchlistBackup
-                watchlist={watchlist}
-                onImport={handleImportWatchlist}
-              />
+              <div className="space-y-6">
+                <AutoSyncStatus
+                  session={session}
+                  status={autoSyncStatus}
+                  message={autoSyncMessage}
+                  lastAutoSyncAt={lastAutoSyncAt}
+                />
+
+                <WatchlistBackup
+                  watchlist={watchlist}
+                  onImport={handleImportWatchlist}
+                />
+              </div>
             </div>
           </section>
         )}
@@ -364,6 +450,13 @@ function App() {
                   lastSyncAt={lastSyncAt}
                   isLoading={isAccountLoading}
                   onRefresh={refreshAccountData}
+                />
+
+                <AutoSyncStatus
+                  session={session}
+                  status={autoSyncStatus}
+                  message={autoSyncMessage}
+                  lastAutoSyncAt={lastAutoSyncAt}
                 />
 
                 <SyncPanel

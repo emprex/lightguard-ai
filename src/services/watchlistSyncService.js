@@ -104,6 +104,32 @@ export async function fetchCloudWatchlist(userId) {
   return data.map(fromDatabaseRow);
 }
 
+export async function saveWatchlistItemToCloud(item, userId) {
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  if (!userId) {
+    throw new Error("You must be signed in first.");
+  }
+
+  const row = toDatabaseRow(item, userId);
+
+  const { data, error } = await supabase
+    .from("watchlist_items")
+    .upsert(row, {
+      onConflict: "user_id,address",
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return fromDatabaseRow(data);
+}
+
 export async function pushWatchlistToCloud(watchlist, userId) {
   if (!supabase) {
     throw new Error("Supabase is not configured.");
