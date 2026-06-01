@@ -4,6 +4,7 @@ import AddressScanner from "./components/AddressScanner";
 import OfficialSourcePanel from "./components/OfficialSourcePanel";
 import ScanHistory from "./components/ScanHistory";
 import ScanResultCard from "./components/ScanResultCard";
+import SyncPanel from "./components/SyncPanel";
 import WatchlistBackup from "./components/WatchlistBackup";
 import WatchlistPanel from "./components/WatchlistPanel";
 import { scanAddress } from "./utils/scanAddress";
@@ -20,16 +21,36 @@ import {
   enhanceScanResultWithExplorerError,
   getAddressExplorerData,
 } from "./services/lightscanApi";
+import {
+  deleteCloudWatchlistItem,
+  fetchCloudWatchlist,
+  getCurrentSession,
+  onAuthChange,
+  pushWatchlistToCloud,
+  sendMagicLink,
+  signOut,
+} from "./services/watchlistSyncService";
 
 function App() {
   const [latestScan, setLatestScan] = useState(scanAddress(""));
   const [scanHistory, setScanHistory] = useState([]);
   const [watchlist, setWatchlist] = useState(() => loadWatchlist());
   const [isScanning, setIsScanning] = useState(false);
+  const [session, setSession] = useState(null);
 
   useEffect(() => {
     saveWatchlist(watchlist);
   }, [watchlist]);
+
+  useEffect(() => {
+    getCurrentSession()
+      .then((currentSession) => setSession(currentSession))
+      .catch(() => setSession(null));
+
+    return onAuthChange((newSession) => {
+      setSession(newSession);
+    });
+  }, []);
 
   function addToHistory(result) {
     if (result.status === "empty") {
@@ -53,10 +74,20 @@ function App() {
     );
   }
 
-  function handleRemoveFromWatchlist(itemId) {
+  async function handleRemoveFromWatchlist(itemId) {
+    const itemToRemove = watchlist.find((item) => item.id === itemId);
+
     setWatchlist((currentWatchlist) =>
       removeWatchlistItem(currentWatchlist, itemId)
     );
+
+    if (session?.user?.id && itemToRemove?.address) {
+      try {
+        await deleteCloudWatchlistItem(itemToRemove.address, session.user.id);
+      } catch (error) {
+        console.warn("Could not remove cloud item:", error);
+      }
+    }
   }
 
   function handleImportWatchlist(importedItems, mode) {
@@ -67,6 +98,28 @@ function App() {
 
       return mergeWatchlists(currentWatchlist, importedItems);
     });
+  }
+
+  async function handlePushToCloud() {
+    if (!session?.user?.id) {
+      throw new Error("You must be signed in first.");
+    }
+
+    const syncedItems = await pushWatchlistToCloud(watchlist, session.user.id);
+    setWatchlist((currentWatchlist) =>
+      mergeWatchlists(currentWatchlist, syncedItems)
+    );
+  }
+
+  async function handlePullFromCloud() {
+    if (!session?.user?.id) {
+      throw new Error("You must be signed in first.");
+    }
+
+    const cloudItems = await fetchCloudWatchlist(session.user.id);
+    setWatchlist((currentWatchlist) =>
+      mergeWatchlists(currentWatchlist, cloudItems)
+    );
   }
 
   async function handleScan(address) {
@@ -128,8 +181,8 @@ function App() {
 
           <p className="max-w-3xl text-lg text-slate-300">
             A read-only scanner for wallet, token, and contract addresses.
-            Phase 9 adds official source verification so users learn to compare
-            scanned addresses with trusted project links before interacting.
+            Phase 10 adds Supabase cloud sync so saved watchlist notes can move
+            beyond browser-only storage.
           </p>
         </div>
 
@@ -141,6 +194,15 @@ function App() {
           </div>
 
           <div className="space-y-6">
+            <SyncPanel
+              session={session}
+              watchlistCount={watchlist.length}
+              onSendMagicLink={sendMagicLink}
+              onSignOut={signOut}
+              onPushToCloud={handlePushToCloud}
+              onPullFromCloud={handlePullFromCloud}
+            />
+
             <WatchlistPanel
               latestScan={latestScan}
               watchlist={watchlist}
