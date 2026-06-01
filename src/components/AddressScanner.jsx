@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 
-function AddressScanner({ onScan }) {
+function AddressScanner({ onScan, isScanning }) {
   const [address, setAddress] = useState("");
 
   function handleSubmit(event) {
@@ -28,10 +28,11 @@ function AddressScanner({ onScan }) {
 
         <button
           type="submit"
-          className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-6 py-4 font-semibold text-slate-950 transition hover:bg-emerald-400"
+          disabled={isScanning}
+          className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-6 py-4 font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-300"
         >
           <Search className="h-5 w-5" />
-          Scan
+          {isScanning ? "Scanning..." : "Scan"}
         </button>
       </div>
 

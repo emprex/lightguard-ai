@@ -4,21 +4,60 @@ import AddressScanner from "./components/AddressScanner";
 import ScanHistory from "./components/ScanHistory";
 import ScanResultCard from "./components/ScanResultCard";
 import { scanAddress } from "./utils/scanAddress";
+import {
+  enhanceScanResultWithExplorer,
+  enhanceScanResultWithExplorerError,
+  getAddressExplorerData,
+} from "./services/lightscanApi";
 
 function App() {
   const [latestScan, setLatestScan] = useState(scanAddress(""));
   const [scanHistory, setScanHistory] = useState([]);
+  const [isScanning, setIsScanning] = useState(false);
 
-  function handleScan(address) {
-    const result = scanAddress(address);
-
-    setLatestScan(result);
-
+  function addToHistory(result) {
     if (result.status === "empty") {
       return;
     }
 
     setScanHistory((currentHistory) => [result, ...currentHistory].slice(0, 5));
+  }
+
+  async function handleScan(address) {
+    const localResult = scanAddress(address);
+
+    setLatestScan(localResult);
+
+    if (localResult.status === "empty" || localResult.status === "invalid") {
+      addToHistory(localResult);
+      return;
+    }
+
+    setIsScanning(true);
+
+    try {
+      const explorerData = await getAddressExplorerData(
+        localResult.normalizedAddress
+      );
+
+      const enhancedResult = enhanceScanResultWithExplorer(
+        localResult,
+        explorerData
+      );
+
+      setLatestScan(enhancedResult);
+      addToHistory(enhancedResult);
+    } catch (error) {
+      const errorResult = enhanceScanResultWithExplorerError(
+        localResult,
+        error
+      );
+
+      setLatestScan(errorResult);
+      addToHistory(errorResult);
+    } finally {
+      setIsScanning(false);
+    }
   }
 
   return (
@@ -42,16 +81,16 @@ function App() {
           </div>
 
           <p className="max-w-3xl text-lg text-slate-300">
-            A read-only safety scanner for wallet, token, and contract
-            addresses. Phase 2 adds components, local scan history, and clearer
-            risk checks. Live Lightchain data comes later.
+            A read-only scanner for wallet, token, and contract addresses.
+            Phase 3 adds the explorer API layer so the app can start reading
+            public blockchain data safely.
           </p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
           <div className="space-y-6">
-            <AddressScanner onScan={handleScan} />
-            <ScanResultCard result={latestScan} />
+            <AddressScanner onScan={handleScan} isScanning={isScanning} />
+            <ScanResultCard result={latestScan} isScanning={isScanning} />
           </div>
 
           <div className="space-y-6">
