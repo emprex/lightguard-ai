@@ -1,4 +1,6 @@
 import { Clock3, ExternalLink } from "lucide-react";
+import EmptyState from "./EmptyState";
+import StatusMessage from "./StatusMessage";
 
 function shortenAddress(address) {
   if (!address) return "Unknown";
@@ -35,13 +37,16 @@ function CloudScanHistory({ session, scans, totalCount }) {
       </div>
 
       {!session ? (
-        <p className="text-sm text-slate-400">
-          Sign in to save and view cloud scan history.
-        </p>
+        <StatusMessage
+          tone="warning"
+          title="Sign in required"
+          message="Use the Cloud section to sign in with a magic link. Then your scans can be saved to Supabase."
+        />
       ) : scans.length === 0 ? (
-        <p className="text-sm text-slate-400">
-          No cloud scans yet. Scan an address while signed in.
-        </p>
+        <EmptyState
+          title="No cloud scans yet"
+          message="Scan an address while signed in. Your cloud scan history will appear here."
+        />
       ) : (
         <>
           <p className="mb-3 text-sm text-slate-400">

@@ -1,3 +1,5 @@
+import EmptyState from "./EmptyState";
+
 function shortenAddress(address) {
   if (!address) return "Unknown";
   if (address.length < 12) return address;
@@ -17,12 +19,13 @@ function formatScanTime(scannedAt) {
 function ScanHistory({ history }) {
   return (
     <aside className="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
-      <h2 className="mb-4 text-2xl font-bold">Recent scans</h2>
+      <h2 className="mb-4 text-2xl font-bold">Recent local scans</h2>
 
       {history.length === 0 ? (
-        <p className="text-slate-400">
-          No scans yet. Paste an address and press Scan.
-        </p>
+        <EmptyState
+          title="No local scans yet"
+          message="Scan an address from the Scanner section. The latest local scans from this session will appear here."
+        />
       ) : (
         <div className="space-y-3">
           {history.map((item) => (
