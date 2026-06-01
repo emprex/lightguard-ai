@@ -4,6 +4,7 @@ import {
   ListChecks,
   Radar,
   ShieldQuestion,
+  ShieldCheck,
 } from "lucide-react";
 
 const navItems = [
@@ -37,12 +38,18 @@ const navItems = [
     description: "Local and cloud scan records",
     icon: History,
   },
+  {
+    id: "security",
+    label: "Security",
+    description: "Pre-deployment safety review",
+    icon: ShieldCheck,
+  },
 ];
 
 function AppNavigation({ activeSection, onChangeSection }) {
   return (
     <nav className="mb-8 rounded-3xl border border-slate-800 bg-slate-900/80 p-3 shadow-xl">
-      <div className="grid gap-3 md:grid-cols-5">
+      <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeSection === item.id;

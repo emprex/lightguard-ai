@@ -9,6 +9,7 @@ import OfficialAddressManager from "./components/OfficialAddressManager";
 import OfficialSourcePanel from "./components/OfficialSourcePanel";
 import ScanHistory from "./components/ScanHistory";
 import ScanResultCard from "./components/ScanResultCard";
+import SecurityChecklist from "./components/SecurityChecklist";
 import SyncPanel from "./components/SyncPanel";
 import WatchlistBackup from "./components/WatchlistBackup";
 import WatchlistPanel from "./components/WatchlistPanel";
@@ -548,6 +549,18 @@ function App() {
             </div>
           </section>
         )}
+
+        {activeSection === "security" && (
+          <section>
+            <SectionHeader
+              title="Security"
+              description="Review frontend secrets, Supabase safety, read-only behaviour, and deployment risks before going public."
+            />
+
+            <SecurityChecklist />
+          </section>
+        )}
+
       </section>
     </main>
   );
