@@ -1,3 +1,8 @@
+import {
+  calculateExplorerErrorRisk,
+  calculateExplorerRisk,
+} from "../utils/riskEngine";
+
 const DEFAULT_LIGHTSCAN_BASE = "https://testnet.lightscan.app";
 
 function getApiBaseUrl() {
@@ -112,13 +117,6 @@ function getContractStatus(addressData) {
   };
 }
 
-function getRiskLabel(score) {
-  if (score >= 80) return "High risk";
-  if (score >= 60) return "Warning";
-  if (score >= 40) return "Needs review";
-  return "Lower risk";
-}
-
 export function enhanceScanResultWithExplorer(scanResult, explorerData) {
   const transactionItems = getTransactionItems(explorerData.transactionsData);
   const transactionCount = getTransactionCount(
@@ -130,27 +128,13 @@ export function enhanceScanResultWithExplorer(scanResult, explorerData) {
     explorerData.addressData
   );
 
-  let score = scanResult.score ?? 50;
-
-  // Explorer data is useful, so reduce uncertainty a little.
-  score -= 10;
-
-  // No visible recent transactions means we still need caution.
-  if (transactionItems.length === 0) {
-    score += 10;
-  }
-
-  // A contract that is not verified should be treated carefully.
-  if (isContract && !isVerified) {
-    score += 25;
-  }
-
-  // A verified contract gets a small confidence improvement.
-  if (isContract && isVerified) {
-    score -= 15;
-  }
-
-  score = Math.max(0, Math.min(100, score));
+  const riskReport = calculateExplorerRisk(scanResult, {
+    transactionCount,
+    recentTransactionCount: transactionItems.length,
+    isContract,
+    isVerified,
+    warnings: explorerData.errors,
+  });
 
   const explorerChecks = [
     {
@@ -186,11 +170,12 @@ export function enhanceScanResultWithExplorer(scanResult, explorerData) {
   return {
     ...scanResult,
     title: "Explorer data connected",
-    riskLevel: getRiskLabel(score),
-    score,
+    riskLevel: riskReport.riskLevel,
+    score: riskReport.score,
     summary:
-      "The address format is valid and the app reached the explorer layer. This is still an early risk score, not a final security audit.",
+      "The address format is valid and the app reached the explorer layer. The risk engine now explains how the score was calculated.",
     checks: [...originalChecks, ...explorerChecks],
+    riskReport,
     explorer: {
       url: explorerData.explorerUrl,
       apiBaseUrl: explorerData.apiBaseUrl,
@@ -204,7 +189,7 @@ export function enhanceScanResultWithExplorer(scanResult, explorerData) {
 }
 
 export function enhanceScanResultWithExplorerError(scanResult, error) {
-  const score = Math.min(100, (scanResult.score ?? 50) + 15);
+  const riskReport = calculateExplorerErrorRisk(scanResult, error);
 
   const originalChecks = scanResult.checks.filter(
     (check) => check.name !== "Explorer data"
@@ -212,8 +197,8 @@ export function enhanceScanResultWithExplorerError(scanResult, error) {
 
   return {
     ...scanResult,
-    riskLevel: getRiskLabel(score),
-    score,
+    riskLevel: riskReport.riskLevel,
+    score: riskReport.score,
     summary:
       "The address format is valid, but the app could not read explorer data. Treat this as incomplete information.",
     checks: [
@@ -224,6 +209,7 @@ export function enhanceScanResultWithExplorerError(scanResult, error) {
         detail: error.message || "Explorer data could not be loaded.",
       },
     ],
+    riskReport,
     explorer: {
       url: "",
       apiBaseUrl: getApiBaseUrl(),
