@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
+import AccountDashboard from "./components/AccountDashboard";
 import AddressScanner from "./components/AddressScanner";
+import CloudScanHistory from "./components/CloudScanHistory";
 import OfficialSourcePanel from "./components/OfficialSourcePanel";
 import ScanHistory from "./components/ScanHistory";
 import ScanResultCard from "./components/ScanResultCard";
@@ -30,6 +32,10 @@ import {
   sendMagicLink,
   signOut,
 } from "./services/watchlistSyncService";
+import {
+  fetchCloudScanHistory,
+  saveCloudScan,
+} from "./services/cloudScanHistoryService";
 
 function App() {
   const [latestScan, setLatestScan] = useState(scanAddress(""));
@@ -37,6 +43,11 @@ function App() {
   const [watchlist, setWatchlist] = useState(() => loadWatchlist());
   const [isScanning, setIsScanning] = useState(false);
   const [session, setSession] = useState(null);
+  const [cloudWatchlistCount, setCloudWatchlistCount] = useState(0);
+  const [cloudScanHistory, setCloudScanHistory] = useState([]);
+  const [cloudScanCount, setCloudScanCount] = useState(0);
+  const [lastSyncAt, setLastSyncAt] = useState(null);
+  const [isAccountLoading, setIsAccountLoading] = useState(false);
 
   useEffect(() => {
     saveWatchlist(watchlist);
@@ -52,12 +63,68 @@ function App() {
     });
   }, []);
 
+  useEffect(() => {
+    if (!session?.user?.id) {
+      setCloudWatchlistCount(0);
+      setCloudScanHistory([]);
+      setCloudScanCount(0);
+      setLastSyncAt(null);
+      return;
+    }
+
+    refreshAccountData();
+  }, [session]);
+
+  async function refreshAccountData() {
+    if (!session?.user?.id) {
+      return;
+    }
+
+    setIsAccountLoading(true);
+
+    try {
+      const [cloudWatchlist, cloudScans] = await Promise.all([
+        fetchCloudWatchlist(session.user.id),
+        fetchCloudScanHistory(session.user.id, 10),
+      ]);
+
+      setCloudWatchlistCount(cloudWatchlist.length);
+      setCloudScanHistory(cloudScans.items);
+      setCloudScanCount(cloudScans.count);
+      setLastSyncAt(new Date().toISOString());
+    } finally {
+      setIsAccountLoading(false);
+    }
+  }
+
   function addToHistory(result) {
     if (result.status === "empty") {
       return;
     }
 
     setScanHistory((currentHistory) => [result, ...currentHistory].slice(0, 5));
+  }
+
+  async function recordScan(result) {
+    addToHistory(result);
+
+    if (!session?.user?.id || result.status === "empty") {
+      return;
+    }
+
+    try {
+      const savedScan = await saveCloudScan(result, session.user.id);
+
+      if (savedScan) {
+        setCloudScanHistory((currentScans) =>
+          [savedScan, ...currentScans].slice(0, 10)
+        );
+        setCloudScanCount((currentCount) => currentCount + 1);
+        setLastSyncAt(new Date().toISOString());
+      }
+    } catch (error) {
+      console.warn("Could not save cloud scan:", error);
+    }
   }
 
   function handleSaveToWatchlist(details) {
@@ -84,6 +151,7 @@ function App() {
     if (session?.user?.id && itemToRemove?.address) {
       try {
         await deleteCloudWatchlistItem(itemToRemove.address, session.user.id);
+        await refreshAccountData();
       } catch (error) {
         console.warn("Could not remove cloud item:", error);
       }
@@ -109,6 +177,8 @@ function App() {
     setWatchlist((currentWatchlist) =>
       mergeWatchlists(currentWatchlist, syncedItems)
     );
+
+    await refreshAccountData();
   }
 
   async function handlePullFromCloud() {
@@ -120,6 +190,8 @@ function App() {
     setWatchlist((currentWatchlist) =>
       mergeWatchlists(currentWatchlist, cloudItems)
     );
+
+    await refreshAccountData();
   }
 
   async function handleScan(address) {
@@ -128,7 +200,7 @@ function App() {
     setLatestScan(localResult);
 
     if (localResult.status === "empty" || localResult.status === "invalid") {
-      addToHistory(localResult);
+      await recordScan(localResult);
       return;
     }
 
@@ -145,7 +217,7 @@ function App() {
       );
 
       setLatestScan(enhancedResult);
-      addToHistory(enhancedResult);
+      await recordScan(enhancedResult);
     } catch (error) {
       const errorResult = enhanceScanResultWithExplorerError(
         localResult,
@@ -153,7 +225,7 @@ function App() {
       );
 
       setLatestScan(errorResult);
-      addToHistory(errorResult);
+      await recordScan(errorResult);
     } finally {
       setIsScanning(false);
     }
@@ -181,8 +253,8 @@ function App() {
 
           <p className="max-w-3xl text-lg text-slate-300">
             A read-only scanner for wallet, token, and contract addresses.
-            Phase 10 adds Supabase cloud sync so saved watchlist notes can move
-            beyond browser-only storage.
+            Phase 11 adds an account dashboard and cloud scan history so signed
+            in users can review previous scans.
           </p>
         </div>
 
@@ -194,6 +266,16 @@ function App() {
           </div>
 
           <div className="space-y-6">
+            <AccountDashboard
+              session={session}
+              localWatchlistCount={watchlist.length}
+              cloudWatchlistCount={cloudWatchlistCount}
+              cloudScanCount={cloudScanCount}
+              lastSyncAt={lastSyncAt}
+              isLoading={isAccountLoading}
+              onRefresh={refreshAccountData}
+            />
+
             <SyncPanel
               session={session}
               watchlistCount={watchlist.length}
@@ -201,6 +283,12 @@ function App() {
               onSignOut={signOut}
               onPushToCloud={handlePushToCloud}
               onPullFromCloud={handlePullFromCloud}
+            />
+
+            <CloudScanHistory
+              session={session}
+              scans={cloudScanHistory}
+              totalCount={cloudScanCount}
             />
 
             <WatchlistPanel
