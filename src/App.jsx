@@ -1,9 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import AddressScanner from "./components/AddressScanner";
 import ScanHistory from "./components/ScanHistory";
 import ScanResultCard from "./components/ScanResultCard";
+import WatchlistPanel from "./components/WatchlistPanel";
 import { scanAddress } from "./utils/scanAddress";
+import {
+  createWatchlistItem,
+  loadWatchlist,
+  removeWatchlistItem,
+  saveWatchlist,
+  upsertWatchlistItem,
+} from "./utils/watchlistStorage";
 import {
   enhanceScanResultWithExplorer,
   enhanceScanResultWithExplorerError,
@@ -13,7 +21,12 @@ import {
 function App() {
   const [latestScan, setLatestScan] = useState(scanAddress(""));
   const [scanHistory, setScanHistory] = useState([]);
+  const [watchlist, setWatchlist] = useState(() => loadWatchlist());
   const [isScanning, setIsScanning] = useState(false);
+
+  useEffect(() => {
+    saveWatchlist(watchlist);
+  }, [watchlist]);
 
   function addToHistory(result) {
     if (result.status === "empty") {
@@ -21,6 +34,26 @@ function App() {
     }
 
     setScanHistory((currentHistory) => [result, ...currentHistory].slice(0, 5));
+  }
+
+  function handleSaveToWatchlist(details) {
+    const addressToSave = latestScan.normalizedAddress || latestScan.rawAddress;
+
+    if (!addressToSave || latestScan.status === "empty") {
+      return;
+    }
+
+    const newItem = createWatchlistItem(latestScan, details);
+
+    setWatchlist((currentWatchlist) =>
+      upsertWatchlistItem(currentWatchlist, newItem)
+    );
+  }
+
+  function handleRemoveFromWatchlist(itemId) {
+    setWatchlist((currentWatchlist) =>
+      removeWatchlistItem(currentWatchlist, itemId)
+    );
   }
 
   async function handleScan(address) {
@@ -62,7 +95,7 @@ function App() {
 
   return (
     <main className="min-h-screen bg-slate-950 px-6 py-10 text-white">
-      <section className="mx-auto max-w-6xl">
+      <section className="mx-auto max-w-7xl">
         <div className="mb-10 rounded-3xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl">
           <div className="mb-6 flex items-center gap-3">
             <div className="rounded-2xl bg-emerald-500/10 p-3">
@@ -82,18 +115,25 @@ function App() {
 
           <p className="max-w-3xl text-lg text-slate-300">
             A read-only scanner for wallet, token, and contract addresses.
-            Phase 3 adds the explorer API layer so the app can start reading
-            public blockchain data safely.
+            Phase 5 adds a local watchlist so you can save addresses, labels,
+            and notes without connecting a wallet.
           </p>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
+        <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
           <div className="space-y-6">
             <AddressScanner onScan={handleScan} isScanning={isScanning} />
             <ScanResultCard result={latestScan} isScanning={isScanning} />
           </div>
 
           <div className="space-y-6">
+            <WatchlistPanel
+              latestScan={latestScan}
+              watchlist={watchlist}
+              onSave={handleSaveToWatchlist}
+              onRemove={handleRemoveFromWatchlist}
+            />
+
             <ScanHistory history={scanHistory} />
 
             <aside className="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
