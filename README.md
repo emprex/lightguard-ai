@@ -1,16 +1,102 @@
-# React + Vite
+# LightGuard AI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+LightGuard AI is a read-only blockchain safety dashboard for checking wallet, token, and contract addresses before interacting with them.
 
-Currently, two official plugins are available:
+Live app:
+https://lightguard-ai.netlify.app/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+GitHub:
+https://github.com/emprex/lightguard-ai
 
-## React Compiler
+## Safety warning
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+LightGuard AI is read-only.
 
-## Expanding the ESLint configuration
+It does not ask for seed phrases, private keys, wallet signatures, token swaps, or fund transfers.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Always verify contract and token addresses from official sources before interacting with smart contracts.
+
+## Features
+
+- Address scanner
+- Invalid address detection
+- Zero address detection
+- Explorer API layer
+- Explainable risk score
+- Confidence score
+- Recommended action
+- Local watchlist
+- Watchlist search and filters
+- Backup export and import
+- Supabase login
+- Supabase cloud sync
+- Cloud scan history
+- Official address verification
+- Security checklist
+- Release checklist
+- Netlify deployment
+
+## Tech stack
+
+- React
+- Vite
+- JavaScript
+- Tailwind CSS
+- ethers.js
+- lucide-react
+- Supabase
+- Netlify
+
+## Local setup
+
+Install dependencies:
+
+npm install
+
+Run the app:
+
+npm run dev
+
+Open:
+
+http://localhost:5173/
+
+## Build
+
+npm run build
+
+## Netlify deployment
+
+Build command:
+
+npm run build
+
+Publish directory:
+
+dist
+
+## Supabase tables
+
+The app uses:
+
+- watchlist_items
+- scan_history_items
+
+Both tables should have Row Level Security enabled.
+
+## Security principles
+
+- Read-only by default
+- No wallet signing
+- No private key handling
+- No seed phrase collection
+- No unverified official addresses hardcoded
+- Local-first watchlist
+- Optional Supabase cloud sync
+- Manual verification encouraged
+
+## Disclaimer
+
+LightGuard AI is an educational and informational tool.
+
+It does not provide financial advice, legal advice, or a full smart contract audit.
