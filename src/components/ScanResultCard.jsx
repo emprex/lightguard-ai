@@ -81,19 +81,36 @@ function ScanResultCard({ result, isScanning }) {
         </div>
       </div>
 
-      <div className="mb-6 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-        <p className="text-sm uppercase tracking-[0.2em] text-slate-500">
-          Risk score
-        </p>
+      <div className="mb-6 grid gap-3 md:grid-cols-2">
+        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+          <p className="text-sm uppercase tracking-[0.2em] text-slate-500">
+            Risk score
+          </p>
 
-        <p className="mt-2 text-3xl font-bold">
-          {result.score === null ? "—" : `${result.score}/100`}
-        </p>
+          <p className="mt-2 text-3xl font-bold">
+            {result.score === null ? "—" : `${result.score}/100`}
+          </p>
 
-        <p className="mt-2 text-sm text-slate-400">
-          Lower is safer. This score is an early warning system, not a full
-          audit.
-        </p>
+          <p className="mt-2 text-sm text-slate-400">
+            Lower is safer. This is an early warning system, not a full audit.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
+          <p className="text-sm uppercase tracking-[0.2em] text-slate-500">
+            Confidence
+          </p>
+
+          <p className="mt-2 text-3xl font-bold">
+            {result.riskReport
+              ? `${result.riskReport.confidenceLabel} · ${result.riskReport.confidence}/100`
+              : "—"}
+          </p>
+
+          <p className="mt-2 text-sm text-slate-400">
+            Confidence means how much useful evidence the scanner found.
+          </p>
+        </div>
       </div>
 
       {result.riskReport && (
@@ -114,6 +131,16 @@ function ScanResultCard({ result, isScanning }) {
             </div>
           </div>
 
+          <div className="mb-4 rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-4">
+            <p className="font-semibold text-emerald-300">
+              Recommended action
+            </p>
+
+            <p className="mt-2 text-sm text-emerald-100/80">
+              {result.riskReport.recommendedAction}
+            </p>
+          </div>
+
           <div className="space-y-3">
             {result.riskReport.rules.map((rule) => (
               <div
@@ -122,12 +149,18 @@ function ScanResultCard({ result, isScanning }) {
                   ruleStyles[rule.status] || ruleStyles.neutral
                 }`}
               >
-                <div className="mb-2 flex items-center justify-between gap-3">
+                <div className="mb-2 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                   <p className="font-semibold">{rule.title}</p>
 
-                  <span className="rounded-full border border-current px-3 py-1 text-xs font-bold">
-                    {getRuleImpact(rule.scoreChange)}
-                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    <span className="rounded-full border border-current px-3 py-1 text-xs font-bold">
+                      Risk {getRuleImpact(rule.scoreChange)}
+                    </span>
+
+                    <span className="rounded-full border border-current px-3 py-1 text-xs font-bold opacity-80">
+                      Confidence {getRuleImpact(rule.confidenceChange)}
+                    </span>
+                  </div>
                 </div>
 
                 <p className="text-sm opacity-80">{rule.detail}</p>
